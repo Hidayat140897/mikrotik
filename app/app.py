@@ -607,6 +607,95 @@ def export_page():
     return render_template("export.html", config=text)
 
 
+# ---------------------------------------------------------------- Load Balance
+
+@app.route("/load-balance")
+def load_balance_page():
+    r = guard()
+    if r:
+        return r
+    conn = get_conn()
+    try:
+        ifaces = mt.list_interfaces(conn)
+    except mt.MikrotikError as exc:
+        flash(str(exc), "danger")
+        ifaces = []
+    try:
+        status = mt.get_lb_status(conn)
+    except mt.MikrotikError as exc:
+        flash(str(exc), "danger")
+        status = {"mangle_count": 0, "route_count": 0, "pcc_active": False,
+                  "ecmp_active": False, "route_marked": False, "routes": []}
+    try:
+        mangles = [m for m in mt.list_mangle_rules(conn)
+                   if "lb-app" in str(m.get("comment", ""))]
+    except mt.MikrotikError:
+        mangles = []
+    wan_names = {i.get("name") for i in ifaces}
+    steps_done = session.pop("lb_steps", None)
+    return render_template("load_balance.html", interfaces=ifaces, status=status,
+                           mangles=mangles, steps_done=steps_done)
+
+
+@app.route("/load-balance/setup", methods=["POST"])
+def load_balance_setup():
+    r = guard()
+    if r:
+        return r
+    f = request.form
+    method = f.get("method", "pcc")
+    wans = f.getlist("wan")[:2]
+    gw1 = f.get("gateway1", "").strip()
+    gw2 = f.get("gateway2", "").strip()
+    dst = f.get("dst_address", "0.0.0.0/0").strip() or "0.0.0.0/0"
+    try:
+        if len(wans) < 2:
+            raise mt.MikrotikError("Pilih minimal 2 interface WAN.")
+        if not gw1 or not gw2:
+            raise mt.MikrotikError("Isi gateway WAN1 dan WAN2 (IP gateway modem/upstream).")
+        # Hapus konfigurasi lama agar tidak duplikat
+        try:
+            mt.remove_lb_config(get_conn())
+        except mt.MikrotikError:
+            pass
+        if method == "pcc":
+            steps = mt.setup_per_connection_lb(get_conn(), wans, gw1, gw2, dst)
+        else:
+            steps = mt.setup_simple_lb(get_conn(), wans, gw1, gw2)
+        session["lb_steps"] = steps
+        flash("Konfigurasi load balance berhasil diterapkan.", "success")
+    except mt.MikrotikError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("load_balance_page"))
+
+
+@app.route("/load-balance/remove", methods=["POST"])
+def load_balance_remove():
+    r = guard()
+    if r:
+        return r
+    try:
+        steps = mt.remove_lb_config(get_conn())
+        session["lb_steps"] = steps
+        flash("Konfigurasi load balance buatan aplikasi telah dihapus.", "success")
+    except mt.MikrotikError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("load_balance_page"))
+
+
+@app.route("/load-balance/mangle/remove", methods=["POST"])
+def load_balance_mangle_remove():
+    r = guard()
+    if r:
+        return r
+    try:
+        mt.remove_mangle_rule(get_conn(), request.form["id"])
+        flash("Rule mangle dihapus.", "success")
+    except mt.MikrotikError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("load_balance_page"))
+
+
 # ---------------------------------------------------------------- Quick Setup
 
 @app.route("/quick-setup", methods=["GET", "POST"])

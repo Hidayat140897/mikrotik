@@ -481,3 +481,156 @@ def quick_lan_setup(conn: dict, interface: str, cidr: str, start: str, end: str,
     steps.append(f"DNS router diset ke {dns_primary}, {dns_secondary}")
 
     return steps
+
+
+# ---------------------------------------------------------------- Load Balance
+
+LB_TAG = "lb-app"
+
+
+def list_mangle_rules(conn: dict) -> list[dict]:
+    """Daftar rule mangle (chain prerouting/forward)."""
+    with mikrotik_session(conn) as api:
+        rows = _rows(api.path("/ip/firewall/mangle").select())
+        return _normalize_keys(rows)
+
+
+def remove_mangle_rule(conn: dict, rule_id: str) -> None:
+    with mikrotik_session(conn) as api:
+        api.path("/ip/firewall/mangle").remove(*(".id", rule_id))
+
+
+def setup_per_connection_lb(conn: dict, wan_ifaces: list[str],
+                            gateway1: str, gateway2: str = "",
+                            dst_address: str = "0.0.0.0/0") -> list[str]:
+    """Load balance metode Per Connection Classifier (PCC).
+
+    Membuat: 2 mangle prerouting (connection-mark bolak-balik),
+    2 route-mark mengikuti connection-mark, dan 2 default route ECMP.
+    """
+    if len(wan_ifaces) < 2:
+        raise MikrotikError("Load balance PCC membutuhkan minimal 2 interface WAN.")
+    w1, w2 = wan_ifaces[0], wan_ifaces[1]
+    steps = []
+
+    with mikrotik_session(conn) as api:
+        mangle = api.path("/ip/firewall/mangle")
+
+        # 1. Connection marks (bisa dihapus & dibuat ulang, idempotent)
+        mangle.add(**{
+            "chain": "prerouting", "dst-address": dst_address,
+            "per-connection-classifier": f"both-addresses-and-ports:2/0",
+            "action": "mark-connection", "new-connection-mark": "WAN_1",
+            "comment": f"PCC LB {LB_TAG}", "disabled": "no"})
+        mangle.add(**{
+            "chain": "prerouting", "dst-address": dst_address,
+            "per-connection-classifier": f"both-addresses-and-ports:2/1",
+            "action": "mark-connection", "new-connection-mark": "WAN_2",
+            "comment": f"PCC LB {LB_TAG}", "disabled": "no"})
+        steps.append(f"Mangle connection-mark WAN_1 / WAN_2 (PCC 2/0 & 2/1) dibuat")
+
+        # 2. Route marks
+        mangle.add(**{
+            "chain": "prerouting", "connection-mark": "WAN_1",
+            "action": "mark-routing", "new-routing-mark": "WAN_1",
+            "comment": f"PCC LB {LB_TAG}", "disabled": "no"})
+        mangle.add(**{
+            "chain": "prerouting", "connection-mark": "WAN_2",
+            "action": "mark-routing", "new-routing-mark": "WAN_2",
+            "comment": f"PCC LB {LB_TAG}", "disabled": "no"})
+        steps.append("Mangle routing-mark WAN_1 / WAN_2 dibuat")
+
+        # 3. Default route ECMP (satu baris, dua gateway) + per-mark
+        routes = api.path("/ip/route")
+        try:
+            routes.add(**{"dst-address": "0.0.0.0/0", "gateway": f"{gateway1},{gateway2}",
+                          "comment": f"ECMP LB {LB_TAG}", "disabled": "no"})
+            steps.append(f"Default route ECMP via {gateway1} & {gateway2} dibuat")
+        except RouterOsError:
+            # Beberapa versi menolak multi-gateway tanpa sc-gateway; fallback distance
+            routes.add(**{"dst-address": "0.0.0.0/0", "gateway": gateway1,
+                          "comment": f"LB GW1 {LB_TAG}", "disabled": "no"})
+            routes.add(**{"dst-address": "0.0.0.0/0", "gateway": gateway2,
+                          "comment": f"LB GW2 {LB_TAG}", "disabled": "no"})
+            steps.append(f"2 default route (distance sama) via {gateway1} & {gateway2}")
+
+        for mark, gw in (("WAN_1", gateway1), ("WAN_2", gateway2)):
+            try:
+                routes.add(**{"dst-address": "0.0.0.0/0", "gateway": gw,
+                              "routing-mark": mark,
+                              "comment": f"LB {mark} {LB_TAG}", "disabled": "no"})
+            except RouterOsError as exc:
+                raise MikrotikError(
+                    f"Gagal menambah route untuk routing-mark {mark}: {exc}. "
+                    "Pastikan 'use-route-tagging' / versi RouterOS mendukung routing-mark.")
+        steps.append("Default route per routing-mark (WAN_1, WAN_2) dibuat")
+
+    return steps
+
+
+def setup_simple_lb(conn: dict, wan_ifaces: list[str],
+                    gateway1: str, gateway2: str) -> list[str]:
+    """Load balance sederhana: ECMP (equal-cost multipath) saja, tanpa mangle."""
+    if len(wan_ifaces) < 2:
+        raise MikrotikError("Load balance ECMP membutuhkan minimal 2 interface WAN.")
+    steps = []
+    with mikrotik_session(conn) as api:
+        routes = api.path("/ip/route")
+        try:
+            routes.add(**{"dst-address": "0.0.0.0/0",
+                          "gateway": f"{gateway1},{gateway2}",
+                          "comment": f"ECMP {LB_TAG}", "disabled": "no"})
+            steps.append(f"Route ECMP 0.0.0.0/0 via {gateway1},{gateway2} dibuat")
+        except RouterOsError:
+            routes.add(**{"dst-address": "0.0.0.0/0", "gateway": gateway1,
+                          "comment": f"ECMP GW1 {LB_TAG}", "disabled": "no"})
+            routes.add(**{"dst-address": "0.0.0.0/0", "gateway": gateway2,
+                          "comment": f"ECMP GW2 {LB_TAG}", "disabled": "no"})
+            steps.append(f"2 default route (distance 1) via {gateway1} & {gateway2}")
+    return steps
+
+
+def remove_lb_config(conn: dict) -> list[str]:
+    """Hapus semua rule mangle & route yang dibuat aplikasi (deteksi dari comment)."""
+    steps = []
+    with mikrotik_session(conn) as api:
+        for row in list_mangle_rules(conn):
+            if LB_TAG in str(row.get("comment", "")):
+                rid = row.get(".id") or row.get("id")
+                try:
+                    api.path("/ip/firewall/mangle").remove(*(".id", rid))
+                    steps.append(f"Mangle {rid} dihapus")
+                except RouterOsError:
+                    pass
+        for row in _rows(api.path("/ip/route").select()):
+            row = _normalize_keys([row])[0]
+            if LB_TAG in str(row.get("comment", "")):
+                rid = row.get(".id") or row.get("id")
+                try:
+                    api.path("/ip/route").remove(*(".id", rid))
+                    steps.append(f"Route {rid} dihapus")
+                except RouterOsError:
+                    pass
+    if not steps:
+        raise MikrotikError("Tidak ada konfigurasi load balance buatan aplikasi yang ditemukan.")
+    return steps
+
+
+def get_lb_status(conn: dict) -> dict:
+    """Ringkasan status load balance: mangle PCC, route ECMP/mark, traffic rate WAN."""
+    mangles = [r for r in list_mangle_rules(conn) if LB_TAG in str(r.get("comment", ""))]
+    with mikrotik_session(conn) as api:
+        routes = _normalize_keys(_rows(api.path("/ip/route").select()))
+    lb_routes = [r for r in routes if LB_TAG in str(r.get("comment", ""))
+                 or "," in str(r.get("gateway", ""))]
+    pcc_active = any("per-connection-classifier" in str(r) for r in mangles)
+    ecmp_active = any("," in str(r.get("gateway", "")) for r in routes)
+    marked = any(r.get("routing-mark") for r in lb_routes)
+    return {
+        "mangle_count": len(mangles),
+        "route_count": len(lb_routes),
+        "pcc_active": pcc_active,
+        "ecmp_active": ecmp_active,
+        "route_marked": marked,
+        "routes": lb_routes,
+    }

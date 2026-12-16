@@ -32,6 +32,7 @@
         <li><a class="nav-link {{ 'active' if request.endpoint=='dhcp_page' }}" href="{{ url_for('dhcp_page') }}">DHCP</a></li>
         <li><a class="nav-link {{ 'active' if request.endpoint=='dns_page' }}" href="{{ url_for('dns_page') }}">DNS</a></li>
         <li><a class="nav-link {{ 'active' if request.endpoint=='route_page' }}" href="{{ url_for('route_page') }}">Routing</a></li>
+        <li><a class="nav-link {{ 'active' if request.endpoint and request.endpoint.startswith('load_balance') }}" href="{{ url_for('load_balance_page') }}">Load Balance</a></li>
         <li><a class="nav-link {{ 'active' if request.endpoint=='firewall_page' }}" href="{{ url_for('firewall_page') }}">Firewall</a></li>
         <li><a class="nav-link {{ 'active' if request.endpoint=='nat_page' }}" href="{{ url_for('nat_page') }}">NAT / Port Forward</a></li>
         <li><a class="nav-link {{ 'active' if request.endpoint=='queue_page' }}" href="{{ url_for('queue_page') }}">Bandwidth (Queue)</a></li>

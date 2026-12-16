@@ -130,6 +130,10 @@ TABLES = {
         {"dst-address": "0.0.0.0/0", "gateway": "192.168.1.1", "distance": "1",
          "active-gateway": "192.168.1.1", "disabled": "false"},
     ],
+    "/ip/firewall/mangle": [
+        {"chain": "prerouting", "action": "mark-connection", "comment": "contoh-lama",
+         "disabled": "false"},
+    ],
     "/ip/firewall/filter": [
         {"chain": "input", "action": "accept", "protocol": "tcp", "dst-port": "8291",
          "in-interface": "bridge-lan", "comment": "winbox-lan", "disabled": "false"},
@@ -191,9 +195,13 @@ def next_id():
 QUERY_RE = re.compile(r"^\?(?:([a-zA-Z-]+)=([^?]*))?$")
 
 
+GLOBAL_TABLES = fresh_tables()
+
+
 def handle_client(conn, addr):
     reader = Reader(conn)
-    tables = fresh_tables()
+    # state disimpan global antar koneksi (aplikasi web membuka koneksi per request)
+    tables = GLOBAL_TABLES
     logged_in = False
     pending_token_login = False
     try:
@@ -298,7 +306,8 @@ def handle_client(conn, addr):
                     else:
                         patch[k] = v
                 if rows is not None and target:
-                    idx = int(target.replace(".id", "")) if target.startswith(".id") else None
+                    tnum = target.lstrip("*")
+                    idx = int(tnum.replace(".id", "") or 0) if tnum.startswith(".id") else None
                     if idx is not None and 0 <= idx < len(rows):
                         rows[idx].update(patch)
             elif cmd == "remove":
@@ -308,8 +317,9 @@ def handle_client(conn, addr):
                         if m:
                             ids = m.group(1).split(",")
                             for sid in ids:
-                                if sid.startswith(".id"):
-                                    idx = int(sid.replace(".id", ""))
+                                num = sid.lstrip("*")
+                                if num.startswith(".id"):
+                                    idx = int(num.replace(".id", "") or 0)
                                     if 0 <= idx < len(rows):
                                         rows[idx]["__removed__"] = True
                     tables[base] = [r for r in rows if not r.get("__removed__")]
