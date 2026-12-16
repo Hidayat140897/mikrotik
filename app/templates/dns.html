@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}DNS{% endblock %}
+{% block content %}
+<h4 class="mb-3">DNS</h4>
+<div class="col-lg-6">
+  <div class="card p-3">
+    <form method="post" action="{{ url_for('dns_page') }}">
+      <div class="mb-3">
+        <label class="form-label">Primary DNS</label>
+        <input class="form-control" name="primary" value="{{ dns.primary }}" placeholder="8.8.8.8">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Secondary DNS</label>
+        <input class="form-control" name="secondary" value="{{ dns.secondary }}" placeholder="1.1.1.1">
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="allow_remote" id="ar" {{ 'checked' if dns.allow_remote_http=='yes' }}>
+        <label class="form-check-label" for="ar">Allow Remote Requests (DNS cache untuk klien LAN)</label>
+      </div>
+      <button class="btn btn-success">Simpan</button>
+    </form>
+    <hr>
+    <p class="small text-muted mb-0">Contoh populer: Google <code>8.8.8.8 / 8.8.4.4</code>, Cloudflare <code>1.1.1.1 / 1.0.0.1</code>, Indihome <code>114.125.16.4 / 114.125.16.5</code>.</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Tools{% endblock %}
+{% block content %}
+<h4 class="mb-3">Tools — Ping Test dari Router</h4>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <form method="post" action="{{ url_for('tools_page') }}">
+        <div class="mb-2"><label class="form-label">Address</label>
+          <input class="form-control" name="address" value="{{ address }}" placeholder="8.8.8.8" required></div>
+        <div class="mb-2"><label class="form-label">Jumlah paket</label>
+          <input class="form-control" type="number" name="count" value="4" min="1" max="20"></div>
+        <button class="btn btn-success">Jalankan Ping</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    {% if results %}
+    <div class="card p-3">
+      <h6>Hasil ping ke {{ address }}</h6>
+      <table class="table table-sm">
+        <thead><tr><th>Seq</th><th>Result / Time</th></tr></thead>
+        <tbody>
+        {% for r in results %}
+          <tr>
+            <td>{{ r.get('seq','-') }}</td>
+            <td>
+              {% if r.get('result') %}<span class="badge text-bg-success">{{ r['result'] }}</span>
+              {% elif r.get('time') %}<span class="badge text-bg-success">{{ r['time'] }}</span>
+              {% else %}<span class="badge text-bg-danger">timeout</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

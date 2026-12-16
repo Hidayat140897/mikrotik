@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Firewall{% endblock %}
+{% block content %}
+<h4 class="mb-3">Firewall Filter</h4>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <form method="post" action="{{ url_for('firewall_basic') }}"
+        onsubmit="return confirm('Menambahkan 4 rule firewall dasar (established/related & invalid). Lanjutkan?')">
+    <button class="btn btn-outline-success">Terapkan Firewall Dasar Otomatis</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>#</th><th>Chain</th><th>Action</th><th>Proto</th><th>Src</th><th>Dst Port</th><th>Conn. State</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rules %}
+          <tr class="{{ 'table-secondary' if r.get('disabled')=='true' }}">
+            <td>{{ loop.index }}</td>
+            <td><code>{{ r.get('chain','') }}</code></td>
+            <td><span class="badge {{ 'text-bg-danger' if r.get('action') in ('drop','reject') else 'text-bg-success' }}">{{ r.get('action','') }}</span></td>
+            <td>{{ r.get('protocol','') }}</td>
+            <td><small>{{ r.get('src-address','') }}</small></td>
+            <td>{{ r.get('dst-port','') }}</td>
+            <td><small>{{ r.get('connection-state','') }}</small></td>
+            <td><small>{{ r.get('comment','') }}</small></td>
+            <td class="text-nowrap">
+              <form method="post" action="{{ url_for('firewall_toggle') }}" class="d-inline">
+                <input type="hidden" name="id" value="{{ r['.id'] }}">
+                <input type="hidden" name="disabled" value="{{ 'no' if r.get('disabled')=='true' else 'yes' }}">
+                <button class="btn btn-sm btn-outline-secondary" title="enable/disable">{{ '▶' if r.get('disabled')=='true' else '⏸' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('firewall_remove') }}" class="d-inline" onsubmit="return confirm('Hapus rule ini?')">
+                <input type="hidden" name="id" value="{{ r['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">✕</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="9" class="text-muted">Belum ada rule filter.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h6>Tambah Rule Manual</h6>
+      <form method="post" action="{{ url_for('firewall_add') }}">
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label small">Chain</label>
+            <select class="form-select form-select-sm" name="chain">
+              <option>input</option><option>forward</option><option>output</option>
+            </select></div>
+          <div class="col-6"><label class="form-label small">Action</label>
+            <select class="form-select form-select-sm" name="action">
+              <option>accept</option><option>drop</option><option>reject</option>
+            </select></div>
+          <div class="col-6"><label class="form-label small">Protocol</label>
+            <input class="form-control form-control-sm" name="protocol" placeholder="tcp / udp / icmp"></div>
+          <div class="col-6"><label class="form-label small">Dst Port</label>
+            <input class="form-control form-control-sm" name="dst_port" placeholder="80,443"></div>
+          <div class="col-12"><label class="form-label small">Src Address</label>
+            <input class="form-control form-control-sm" name="src" placeholder="192.168.10.0/24"></div>
+          <div class="col-12"><label class="form-label small">Dst Address</label>
+            <input class="form-control form-control-sm" name="dst"></div>
+          <div class="col-12"><label class="form-label small">Connection State</label>
+            <input class="form-control form-control-sm" name="conn_state" placeholder="established,related"></div>
+          <div class="col-12"><label class="form-label small">Komentar</label>
+            <input class="form-control form-control-sm" name="comment"></div>
+          <div class="col-12 mt-2"><button class="btn btn-success btn-sm">Tambah Rule</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

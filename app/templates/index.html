@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Koneksi MikroTik{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-6 col-lg-5">
+    <div class="card p-4">
+      <h3 class="mb-1">&#9679; Aplikasi Seting MikroTik</h3>
+      <p class="text-muted">Hubungkan ke router via <b>RouterOS API</b> (default port 8728).
+        Pastikan service <code>api</code> aktif di <i>IP &rarr; Services</i> pada Winbox.</p>
+      <form method="post" action="{{ url_for('connect_router') }}">
+        <div class="mb-3">
+          <label class="form-label">Host / IP MikroTik</label>
+          <input class="form-control" name="host" placeholder="192.168.1.1" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Port API</label>
+          <input class="form-control" name="port" value="8728">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Username</label>
+          <input class="form-control" name="user" value="admin" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Password</label>
+          <input class="form-control" type="password" name="password">
+        </div>
+        <button class="btn btn-success w-100">Hubungkan</button>
+      </form>
+    </div>
+    <p class="text-center text-muted small mt-3">Kompatibel dengan RouterOS v6 &amp; v7.</p>
+  </div>
+</div>
+{% endblock %}

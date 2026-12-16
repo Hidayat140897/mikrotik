@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}IP Address{% endblock %}
+{% block content %}
+<h4 class="mb-3">IP Address</h4>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Address</th><th>Interface</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for a in addresses %}
+          <tr>
+            <td><code>{{ a.get('address','') }}</code></td>
+            <td>{{ a.get('interface','') }}</td>
+            <td>{{ a.get('comment','') }}</td>
+            <td>
+              <form method="post" action="{{ url_for('ip_address_remove') }}" onsubmit="return confirm('Hapus IP ini?')">
+                <input type="hidden" name="id" value="{{ a['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="text-muted">Belum ada IP address.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h6>Tambah IP Address</h6>
+      <form method="post" action="{{ url_for('ip_address_add') }}">
+        <div class="mb-2">
+          <label class="form-label">Address (CIDR)</label>
+          <input class="form-control" name="address" placeholder="192.168.10.1/24" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Interface</label>
+          <select class="form-select" name="interface" required>
+            {% for i in interfaces %}<option value="{{ i.name }}">{{ i.name }} ({{ i.get('type','') }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Komentar</label>
+          <input class="form-control" name="comment" placeholder="LAN rumah">
+        </div>
+        <button class="btn btn-success">Tambah</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

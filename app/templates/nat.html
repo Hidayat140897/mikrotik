@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}NAT{% endblock %}
+{% block content %}
+<h4 class="mb-3">NAT / Port Forwarding</h4>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Chain</th><th>Action</th><th>Proto</th><th>Src / In-If</th><th>Dst Port</th><th>Forward ke</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for n in rules %}
+          <tr>
+            <td><code>{{ n.get('chain','') }}</code></td>
+            <td><span class="badge text-bg-primary">{{ n.get('action','') }}</span></td>
+            <td>{{ n.get('protocol','') }}</td>
+            <td><small>{{ n.get('src-address','') }} {{ n.get('out-interface','') }} {{ n.get('in-interface','') }}</small></td>
+            <td>{{ n.get('dst-port','') }}</td>
+            <td><code>{{ n.get('to-addresses','') }}{{ ':' + n['to-ports'] if n.get('to-ports') else '' }}</code></td>
+            <td><small>{{ n.get('comment','') }}</small></td>
+            <td>
+              <form method="post" action="{{ url_for('nat_remove') }}" onsubmit="return confirm('Hapus rule NAT ini?')">
+                <input type="hidden" name="id" value="{{ n['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="8" class="text-muted">Belum ada rule NAT.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3">
+      <h6>Masquerade (Internet Sharing)</h6>
+      <form method="post" action="{{ url_for('nat_masquerade') }}">
+        <div class="mb-2"><label class="form-label small">Src Address (network LAN)</label>
+          <input class="form-control form-control-sm" name="src" placeholder="192.168.10.0/24" required></div>
+        <div class="mb-2"><label class="form-label small">Out Interface (WAN)</label>
+          <select class="form-select form-select-sm" name="out_interface" required>
+            {% for i in interfaces %}<option value="{{ i.name }}">{{ i.name }}</option>{% endfor %}
+          </select></div>
+        <div class="mb-2"><label class="form-label small">Komentar</label>
+          <input class="form-control form-control-sm" name="comment" value="Internet sharing"></div>
+        <button class="btn btn-success btn-sm">Tambah Masquerade</button>
+      </form>
+    </div>
+    <div class="card p-3">
+      <h6>Port Forwarding (Dst-NAT)</h6>
+      <form method="post" action="{{ url_for('nat_portforward') }}">
+        <div class="row g-2">
+          <div class="col-5"><label class="form-label small">Protocol</label>
+            <select class="form-select form-select-sm" name="protocol"><option>tcp</option><option>udp</option></select></div>
+          <div class="col-7"><label class="form-label small">Port Publik (dst-port)</label>
+            <input class="form-control form-control-sm" name="dst_port" placeholder="8080" required></div>
+          <div class="col-7"><label class="form-label small">IP Tujuan (server LAN)</label>
+            <input class="form-control form-control-sm" name="to_addr" placeholder="192.168.10.50" required></div>
+          <div class="col-5"><label class="form-label small">Port Tujuan</label>
+            <input class="form-control form-control-sm" name="to_port" placeholder="kosong=sama"></div>
+          <div class="col-6"><label class="form-label small">In Interface (WAN)</label>
+            <select class="form-select form-select-sm" name="in_interface">
+              <option value="">(semua)</option>
+              {% for i in interfaces %}<option value="{{ i.name }}">{{ i.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-6"><label class="form-label small">Komentar</label>
+            <input class="form-control form-control-sm" name="comment"></div>
+          <div class="col-12 mt-2"><button class="btn btn-success btn-sm">Tambah Port Forward</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

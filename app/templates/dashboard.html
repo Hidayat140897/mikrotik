@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h4 class="mb-3">Dashboard</h4>
+{% for e in errors %}<div class="alert alert-warning">{{ e }}</div>{% endfor %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card p-3"><small class="text-muted">Identitas Router</small><b>{{ identity.get('identity','-') }}</b></div></div>
+  <div class="col-md-3"><div class="card p-3"><small class="text-muted">Model / Board</small><b>{{ identity.get('board_name','-') }}</b><br><small>{{ identity.get('architecture','-') }}</small></div></div>
+  <div class="col-md-3"><div class="card p-3"><small class="text-muted">RouterOS</small><b>{{ identity.get('version','-') }}</b><br><small>Uptime: {{ identity.get('uptime','-') }}</small></div></div>
+  <div class="col-md-3"><div class="card p-3"><small class="text-muted">CPU / Memori</small><b>{{ identity.get('cpu_load','-') }}%</b>
+    {% if identity.get('total_memory') %}<br><small>{{ ((identity['total_memory'] - identity.get('free_memory',0)) // 1048576) }} / {{ identity['total_memory'] // 1048576 }} MB terpakai</small>{% endif %}
+  </div></div>
+</div>
+
+<div class="card p-3 mb-4">
+  <h6>Interface Ringkas</h6>
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Nama</th><th>Tipe</th><th>Status</th><th>MAC</th><th>MTU</th></tr></thead>
+    <tbody>
+    {% for i in interfaces[:15] %}
+      <tr>
+        <td><code>{{ i.name }}</code></td>
+        <td>{{ i.get('type','') }}</td>
+        <td>
+          {% if i.get('disabled') == 'true' %}<span class="badge badge-off">disable</span>
+          {% elif i.get('running') == 'true' %}<span class="badge badge-on">running</span>
+          {% else %}<span class="badge text-bg-warning">no link</span>{% endif %}
+        </td>
+        <td><small>{{ i.get('mac-address','') }}</small></td>
+        <td>{{ i.get('mtu','') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card p-3">
+  <h6>IP Address</h6>
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Address</th><th>Interface</th><th>Komentar</th></tr></thead>
+    <tbody>
+    {% for a in addresses %}
+      <tr><td><code>{{ a.get('address','') }}</code></td><td>{{ a.get('interface','') }}</td><td>{{ a.get('comment','') }}</td></tr>
+    {% else %}
+      <tr><td colspan="3" class="text-muted">Belum ada IP address.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
