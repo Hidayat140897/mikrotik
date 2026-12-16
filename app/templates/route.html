@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Routing{% endblock %}
+{% block content %}
+<h4 class="mb-3">Routing</h4>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Dst Address</th><th>Gateway</th><th>Distance</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for rt in routes %}
+          <tr>
+            <td><code>{{ rt.get('dst_address','') }}</code></td>
+            <td>{{ rt.get('gateway','') }}</td>
+            <td>{{ rt.get('distance','') }}</td>
+            <td>{{ rt.get('comment','') }}</td>
+            <td>
+              {% if rt.get('dynamic') != 'true' %}
+              <form method="post" action="{{ url_for('route_remove') }}">
+                <input type="hidden" name="id" value="{{ rt['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Tidak ada route.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h6>Tambah Route Statik</h6>
+      <form method="post" action="{{ url_for('route_add') }}">
+        <div class="mb-2"><label class="form-label">Dst Address</label>
+          <input class="form-control" name="dst" value="0.0.0.0/0" placeholder="0.0.0.0/0 = default route"></div>
+        <div class="mb-2"><label class="form-label">Gateway</label>
+          <input class="form-control" name="gateway" placeholder="192.168.1.1 (IP modem)" required></div>
+        <div class="mb-2"><label class="form-label">Distance</label>
+          <input class="form-control" name="distance" type="number" value="1"></div>
+        <div class="mb-2"><label class="form-label">Komentar</label>
+          <input class="form-control" name="comment" placeholder="default ke modem"></div>
+        <button class="btn btn-success">Tambah Route</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

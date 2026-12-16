@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Hotspot{% endblock %}
+{% block content %}
+<h4 class="mb-3">Hotspot User</h4>
+<p class="text-muted small">Catatan: hotspot server harus sudah diaktifkan terlebih dahulu
+  (IP &rarr; Hotspot &rarr; Hotspot Setup di Winbox, atau via CLI <code>/ip hotspot setup</code>).</p>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Username</th><th>Profile</th><th>Limit Uptime</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td><b>{{ u.get('name','') }}</b></td>
+            <td>{{ u.get('profile','') }}</td>
+            <td>{{ u.get('limit_uptime','') }}</td>
+            <td><small>{{ u.get('comment','') }}</small></td>
+            <td>
+              <form method="post" action="{{ url_for('hotspot_user_remove') }}" onsubmit="return confirm('Hapus user ini?')">
+                <input type="hidden" name="id" value="{{ u['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Belum ada hotspot user.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h6>Tambah Hotspot User</h6>
+      <form method="post" action="{{ url_for('hotspot_user_add') }}">
+        <div class="mb-2"><label class="form-label small">Username</label>
+          <input class="form-control form-control-sm" name="name" required></div>
+        <div class="mb-2"><label class="form-label small">Password</label>
+          <input class="form-control form-control-sm" type="text" name="password" required></div>
+        <div class="mb-2"><label class="form-label small">Profile</label>
+          <input class="form-control form-control-sm" name="profile" value="default"></div>
+        <div class="mb-2"><label class="form-label small">Limit Uptime (opsional)</label>
+          <input class="form-control form-control-sm" name="limit_uptime" placeholder="1d / 2h30m"></div>
+        <div class="mb-2"><label class="form-label small">Komentar</label>
+          <input class="form-control form-control-sm" name="comment"></div>
+        <button class="btn btn-success btn-sm">Tambah User</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Quick Setup{% endblock %}
+{% block content %}
+<h4 class="mb-3">Quick Setup</h4>
+
+{% if steps_done %}
+<div class="alert alert-success">
+  <b>Langkah yang berhasil dijalankan:</b>
+  <ol class="mb-0">{% for s in steps_done %}<li>{{ s }}</li>{% endfor %}</ol>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card p-3 h-100">
+      <h6>1. WAN — DHCP Client (kolaborasi dengan modem/ONT)</h6>
+      <p class="small text-muted">Router otomatis mendapat IP publik/private dari modem pada interface yang dipilih.</p>
+      <form method="post" action="{{ url_for('quick_setup') }}">
+        <input type="hidden" name="mode" value="wan_dhcp">
+        <div class="mb-2">
+          <select class="form-select" name="interface" required>
+            {% for i in interfaces %}<option value="{{ i.name }}">{{ i.name }} ({{ i.get('type','') }})</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-success">Jalankan</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card p-3 h-100">
+      <h6>2. LAN — IP Router + DHCP Server + DNS (satu klik)</h6>
+      <p class="small text-muted">Contoh: interface <code>bridge-lan</code>, IP <code>192.168.10.1/24</code>, pool <code>.10 - .254</code>.</p>
+      <form method="post" action="{{ url_for('quick_setup') }}">
+        <input type="hidden" name="mode" value="lan">
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label small">Interface LAN</label>
+            <select class="form-select form-select-sm" name="interface" required>
+              {% for i in interfaces %}<option value="{{ i.name }}">{{ i.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-6"><label class="form-label small">IP Router (CIDR)</label>
+            <input class="form-control form-control-sm" name="cidr" value="192.168.10.1/24" required></div>
+          <div class="col-6"><label class="form-label small">Pool mulai</label>
+            <input class="form-control form-control-sm" name="pool_start" value="192.168.10.10" required></div>
+          <div class="col-6"><label class="form-label small">Pool akhir</label>
+            <input class="form-control form-control-sm" name="pool_end" value="192.168.10.254" required></div>
+          <div class="col-6"><label class="form-label small">DNS Primary</label>
+            <input class="form-control form-control-sm" name="dns_primary" value="8.8.8.8"></div>
+          <div class="col-6"><label class="form-label small">DNS Secondary</label>
+            <input class="form-control form-control-sm" name="dns_secondary" value="1.1.1.1"></div>
+          <div class="col-12 mt-2"><button class="btn btn-success">Terapkan Setup LAN</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card p-3 mt-3">
+  <h6>Urutan setup internet rumahan yang umum</h6>
+  <ol class="mb-0 small">
+    <li>Pilih interface yang terhubung ke modem &rarr; jalankan <b>WAN DHCP Client</b> (atau set IP statik manual di halaman IP Address + default route di Routing).</li>
+    <li>Buat bridge/interface LAN &rarr; jalankan <b>Setup LAN</b> di atas.</li>
+    <li>Tambahkan <b>Masquerade</b> di halaman NAT: src = network LAN, out-interface = interface WAN.</li>
+    <li>(Opsional) Terapkan <b>Firewall Dasar</b> dan batasi bandwidth lewat <b>Queue</b>.</li>
+    <li>Uji koneksi klien &rarr; cek <b>DHCP Leases</b> dan <b>Tools Ping</b>.</li>
+  </ol>
+</div>
+{% endblock %}

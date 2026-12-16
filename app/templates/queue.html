@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Queue{% endblock %}
+{% block content %}
+<h4 class="mb-3">Bandwidth Management (Simple Queue)</h4>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Nama</th><th>Target</th><th>Max Limit</th><th>Burst</th><th>Komentar</th><th></th></tr></thead>
+        <tbody>
+        {% for q in queues %}
+          <tr class="{{ 'table-secondary' if q.get('disabled')=='true' }}">
+            <td>{{ q.get('name','') }}</td>
+            <td><code>{{ q.get('target','') }}</code></td>
+            <td>{{ q.get('max_limit','') }}</td>
+            <td>{{ q.get('burst_limit','') }}</td>
+            <td><small>{{ q.get('comment','') }}</small></td>
+            <td>
+              <form method="post" action="{{ url_for('queue_remove') }}" onsubmit="return confirm('Hapus queue ini?')">
+                <input type="hidden" name="id" value="{{ q['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="6" class="text-muted">Belum ada simple queue.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h6>Tambah Simple Queue</h6>
+      <form method="post" action="{{ url_for('queue_add') }}">
+        <div class="mb-2"><label class="form-label small">Nama</label>
+          <input class="form-control form-control-sm" name="name" placeholder="limit-warnet-1" required></div>
+        <div class="mb-2"><label class="form-label small">Target IP</label>
+          <input class="form-control form-control-sm" name="target" placeholder="192.168.10.50" required></div>
+        <div class="mb-2"><label class="form-label small">Max Limit (rx/tx)</label>
+          <input class="form-control form-control-sm" name="max_limit" placeholder="5M/2M" required></div>
+        <div class="mb-2"><label class="form-label small">Burst Limit (opsional)</label>
+          <input class="form-control form-control-sm" name="burst" placeholder="8M/4M/10s/60s"></div>
+        <div class="mb-2"><label class="form-label small">Komentar</label>
+          <input class="form-control form-control-sm" name="comment"></div>
+        <button class="btn btn-success btn-sm">Tambah Queue</button>
+      </form>
+      <p class="small text-muted mt-2 mb-0">Format: <code>5M</code> = 5 Mbps. Isian rx/tx dipisah tanda <code>/</code>.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

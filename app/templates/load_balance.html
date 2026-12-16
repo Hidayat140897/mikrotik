@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Load Balance{% endblock %}
+{% block content %}
+<h4 class="mb-3">Load Balance (Multi-WAN)</h4>
+
+{% if steps_done %}
+<div class="alert alert-success">
+  <strong>Langkah yang berhasil dijalankan:</strong>
+  <ol class="mb-0 mt-1">{% for s in steps_done %}<li>{{ s }}</li>{% endfor %}</ol>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card h-100"><div class="card-body text-center">
+      <div class="fs-4">{{ '✅' if status.pcc_active else '—' }}</div>
+      <div class="text-muted small">PCC Mangle Aktif<br>({{ status.mangle_count }} rule)</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card h-100"><div class="card-body text-center">
+      <div class="fs-4">{{ '✅' if status.ecmp_active else '—' }}</div>
+      <div class="text-muted small">Route ECMP (multi-gateway)</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card h-100"><div class="card-body text-center">
+      <div class="fs-4">{{ '✅' if status.route_marked else '—' }}</div>
+      <div class="text-muted small">Routing-mark WAN_1 / WAN_2</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card h-100"><div class="card-body text-center">
+      <div class="fs-4">{{ status.route_count }}</div>
+      <div class="text-muted small">Route terkait LB</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Terapkan Load Balance</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('load_balance_setup') }}">
+          <div class="mb-3">
+            <label class="form-label">Metode</label>
+            <div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="method" id="mPcc" value="pcc" checked>
+                <label class="form-check-label" for="mPcc"><strong>PCC</strong> (Per Connection Classifier) — trafik dibagi per koneksi, paling umum</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="method" id="mEcmp" value="ecmp">
+                <label class="form-check-label" for="mEcmp"><strong>ECMP Sederhana</strong> — hanya route multi-gateway tanpa mangle</label>
+              </div>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Pilih 2 Interface WAN</label>
+            {% for i in interfaces %}
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" name="wan" value="{{ i.name }}" id="w{{ loop.index }}"
+                     {{ 'checked' if i.name in ('ether1','ether2') and loop.index <= 2 }}>
+              <label class="form-check-label" for="w{{ loop.index }}">{{ i.name }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col">
+              <label class="form-label">Gateway WAN 1</label>
+              <input name="gateway1" class="form-control" placeholder="cth: 192.168.10.1" required>
+            </div>
+            <div class="col">
+              <label class="form-label">Gateway WAN 2</label>
+              <input name="gateway2" class="form-control" placeholder="cth: 192.168.20.1" required>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Dst Address (yang di-balance)</label>
+            <input name="dst_address" class="form-control" value="0.0.0.0/0">
+            <div class="form-text">0.0.0.0/0 = semua trafik internet.</div>
+          </div>
+          <button class="btn btn-success">Terapkan Load Balance</button>
+          <div class="form-text mt-2">Konfigurasi lama buatan aplikasi akan diganti otomatis. Semua rule diberi comment tag <code>lb-app</code>.</div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Mangle Rule Load Balance</span>
+        <form method="post" action="{{ url_for('load_balance_remove') }}" onsubmit="return confirm('Hapus SEMUA konfigurasi load balance buatan aplikasi?')">
+          <button class="btn btn-sm btn-outline-danger">Hapus Semua LB</button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0 align-middle">
+          <thead><tr><th>Chain</th><th>Action</th><th>Mark</th><th>PCC</th><th></th></tr></thead>
+          <tbody>
+          {% for m in mangles %}
+            <tr>
+              <td>{{ m.chain }}</td>
+              <td>{{ m.action }}</td>
+              <td>{{ m.get('new-connection-mark', m.get('new-routing-mark', '-')) }}</td>
+              <td><code>{{ m.get('per-connection-classifier', '-') }}</code></td>
+              <td>
+                <form method="post" action="{{ url_for('load_balance_mangle_remove') }}">
+                  <input type="hidden" name="id" value="{{ m['.id'] or m.id }}">
+                  <button class="btn btn-sm btn-outline-danger">×</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">Belum ada rule mangle load balance.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Route Terkait Load Balance</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0 align-middle">
+          <thead><tr><th>Dst</th><th>Gateway</th><th>Routing Mark</th><th>Comment</th></tr></thead>
+          <tbody>
+          {% for rt in status.routes %}
+            <tr>
+              <td>{{ rt['dst-address'] }}</td>
+              <td><code>{{ rt.gateway }}</code></td>
+              <td>{{ rt.get('routing-mark', '-') }}</td>
+              <td class="small text-muted">{{ rt.get('comment', '') }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">Belum ada route load balance.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info mt-4">
+  <strong>Catatan PCC:</strong> setelah load balance aktif, pastikan NAT/masquerade memakai interface WAN yang benar
+  (lihat menu <a href="{{ url_for('nat_page') }}">NAT</a>), dan pertimbangkan <em>connection tracking</em> agar sesi
+  tetap konsisten. Untuk failover otomatis (bukan balance), gunakan <a href="{{ url_for('route_page') }}">Routing</a> dengan distance berbeda.
+</div>
+{% endblock %}

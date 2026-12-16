@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}DHCP{% endblock %}
+{% block content %}
+<h4 class="mb-3">DHCP</h4>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-3 mb-3">
+      <h6>DHCP Client (WAN)</h6>
+      <table class="table table-sm">
+        <thead><tr><th>Interface</th><th>Status</th><th>IP</th><th>Gateway</th><th></th></tr></thead>
+        <tbody>
+        {% for c in clients %}
+          <tr>
+            <td><code>{{ c.get('interface','') }}</code></td>
+            <td>{{ c.get('status','') }}</td>
+            <td>{{ c.get('address','') }}</td>
+            <td>{{ c.get('gateway','') }}</td>
+            <td>
+              <form method="post" action="{{ url_for('dhcp_client_remove') }}">
+                <input type="hidden" name="id" value="{{ c['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Belum ada DHCP client.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      <form method="post" action="{{ url_for('dhcp_client_add') }}" class="row g-2">
+        <div class="col-auto">
+          <select class="form-select" name="interface" required>
+            {% for i in ifaces %}<option value="{{ i.name }}">{{ i.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-success">Buat DHCP Client</button></div>
+      </form>
+    </div>
+
+    <div class="card p-3">
+      <h6>DHCP Server</h6>
+      <table class="table table-sm">
+        <thead><tr><th>Nama</th><th>Interface</th><th>Pool</th><th>Lease</th><th></th></tr></thead>
+        <tbody>
+        {% for s in servers %}
+          <tr>
+            <td>{{ s.get('name','') }}</td><td><code>{{ s.get('interface','') }}</code></td>
+            <td>{{ s.get('address_pool','') }}</td><td>{{ s.get('lease_time','') }}</td>
+            <td>
+              <form method="post" action="{{ url_for('dhcp_server_remove') }}">
+                <input type="hidden" name="id" value="{{ s['.id'] }}">
+                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Belum ada DHCP server.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      <hr>
+      <h6>Buat DHCP Server + Pool</h6>
+      <form method="post" action="{{ url_for('dhcp_server_setup') }}">
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small">Interface LAN</label>
+            <select class="form-select form-select-sm" name="interface" required>
+              {% for i in ifaces %}<option value="{{ i.name }}">{{ i.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label small">Network (CIDR)</label>
+            <input class="form-control form-control-sm" name="network" placeholder="192.168.10.0/24"></div>
+          <div class="col-md-4"><label class="form-label small">Gateway router</label>
+            <input class="form-control form-control-sm" name="gateway" placeholder="192.168.10.1"></div>
+          <div class="col-md-3"><label class="form-label small">Pool mulai</label>
+            <input class="form-control form-control-sm" name="pool_start" placeholder="192.168.10.10" required></div>
+          <div class="col-md-3"><label class="form-label small">Pool akhir</label>
+            <input class="form-control form-control-sm" name="pool_end" placeholder="192.168.10.254" required></div>
+          <div class="col-md-3"><label class="form-label small">DNS (p,s)</label>
+            <input class="form-control form-control-sm" name="dns" placeholder="8.8.8.8,1.1.1.1"></div>
+          <div class="col-md-3"><label class="form-label small">Lease time</label>
+            <input class="form-control form-control-sm" name="lease_time" value="00:10:00"></div>
+          <div class="col-12 mt-2"><button class="btn btn-success btn-sm">Terapkan</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-3">
+      <h6>DHCP Leases (klien yang terhubung)</h6>
+      <table class="table table-sm">
+        <thead><tr><th>IP</th><th>MAC</th><th>Hostname</th><th>Status</th><th>Expires</th></tr></thead>
+        <tbody>
+        {% for l in leases %}
+          <tr>
+            <td><code>{{ l.get('address','') }}</code></td>
+            <td><small>{{ l.get('mac_address','') }}</small></td>
+            <td>{{ l.get('host_name','') }}</td>
+            <td>{{ l.get('status','') }}</td>
+            <td>{{ l.get('expires_after','') }}</td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Belum ada lease.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
