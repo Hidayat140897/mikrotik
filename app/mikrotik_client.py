@@ -74,22 +74,34 @@ def _normalize_keys(rows: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------- Identitas
 
 def get_identity(api) -> dict:
+    """Ambil identitas & resource router dengan perintah print klasik.
+
+    Kami sengaja TIDAK memakai .select() (query-filter "?key=value") karena
+    beberapa build RouterOS menolak bentuk query tersebut. /system/resource/print
+    dan /system/identity/print adalah perintah yang selalu tersedia.
+    """
     info = {}
-    for row in api.path("/system/resource").select():
-        d = dict(row)
-        info.update(
-            version=d.get("version"),
-            board_name=d.get("board-name"),
-            cpu_load=d.get("cpu-load"),
-            uptime=d.get("uptime"),
-            architecture=d.get("architecture-name"),
-            total_memory=d.get("total-memory"),
-            free_memory=d.get("free-memory"),
-        )
-        break
-    for row in api.path("/system/identity").select():
-        info["identity"] = dict(row).get("name")
-        break
+    try:
+        for row in api("/system/resource/print"):
+            d = _normalize_keys([dict(row)])[0]
+            info.update(
+                version=d.get("version"),
+                board_name=d.get("board_name") or d.get("board-name"),
+                cpu_load=d.get("cpu_load") or d.get("cpu-load"),
+                uptime=d.get("uptime"),
+                architecture=d.get("architecture") or d.get("architecture-name"),
+                total_memory=d.get("total_memory") or d.get("total-memory"),
+                free_memory=d.get("free_memory") or d.get("free-memory"),
+            )
+            break
+    except RouterOsError:
+        pass
+    try:
+        for row in api("/system/identity/print"):
+            info["identity"] = dict(row).get("name")
+            break
+    except RouterOsError:
+        pass
     return info
 
 
@@ -198,8 +210,10 @@ def setup_dhcp_server(conn: dict, interface: str, network: str, gateway: str,
 
 def get_dns(conn: dict) -> dict:
     with mikrotik_session(conn) as api:
-        for row in api.path("/ip/dns").select("servers", "allow_remote_requests"):
-            d = dict(row)
+        # gunakan print klasik; /ip/dns adalah config-listed, select() bisa
+        # memicu "!bad command name" pada sebagian build RouterOS
+        for row in api("/ip/dns/print"):
+            d = _normalize_keys([dict(row)])[0]
             servers = (d.get("servers") or "").split(",")
             servers += [""] * (2 - len(servers))
             return {
@@ -413,8 +427,9 @@ def list_arp(conn: dict) -> list[dict]:
 
 def ping_test(conn: dict, address: str, count: int = 4) -> list[dict]:
     with mikrotik_session(conn) as api:
-        ping = api.path("/ping", count=str(count))
-        return [dict(r) for r in ping(**{"address": address})]
+        return _normalize_keys(_rows(
+            api("/ping", **{"address": address, "count": str(count)})
+        ))
 
 
 # ---------------------------------------------------------------- Export
@@ -422,15 +437,28 @@ def ping_test(conn: dict, address: str, count: int = 4) -> list[dict]:
 def export_config(conn: dict) -> str:
     with mikrotik_session(conn) as api:
         lines = []
-        for msg in api.path("/export"):
-            d = dict(msg)
-            for k, v in d.items():
-                # lewati properti internal seperti !done, !re-...
-                if isinstance(k, str) and k.startswith("!"):
-                    continue
-                lines.append(str(v))
+        # gunakan rawCmd agar kata "!data" tidak dibuang parser key=value
+        for reply_word, words in _raw_sentences(api, "/export"):
+            if reply_word == "!re":
+                for w in words:
+                    if w.startswith("=ret="):
+                        lines.append(w[5:])
+                    else:
+                        lines.append(w)
         text = "\n".join(lines)
         return text if text.strip() else "# Hasil export kosong."
+
+
+def _raw_sentences(api, cmd: str, *words: str):
+    """Yield (reply_word, tuple_words) mentah dari satu respons API."""
+    proto = api.protocol
+    proto.writeSentence(cmd, *words)
+    while True:
+        reply_word, ws = proto.readSentence()
+        yield reply_word, ws
+        if reply_word == "!done":
+            return
+
 
 
 # ---------------------------------------------------------------- Quick Setup
